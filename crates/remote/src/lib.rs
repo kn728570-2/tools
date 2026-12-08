@@ -288,6 +288,18 @@ fn through(argv: Vec<OsString>, target: &Target) -> Result<Vec<OsString>> {
     };
     let program = std::env::current_exe().context("this program's path")?;
     let program = program.to_str().ok_or_else(|| Error::new(Code::Unsupported, "this program's path is not UTF-8"))?;
+    // Installed systems already have the unit-based ProxyCommand used by
+    // their generated SSH configuration. On Linux use that same selector
+    // for Orchard commands, so each proxy invocation resolves the current
+    // interface instead of reusing a name captured before udev renamed it.
+    #[cfg(target_os = "linux")]
+    if target.device.system == Some(System::Installed) {
+        if let Some(unit) = target.device.identity.unit.as_deref()
+            .filter(|unit| unit.len() == 12 && unit.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            return Ok(ssh::through(argv, &proxy::unit_command(program, unit)));
+        }
+    }
     Ok(ssh::through(argv, &proxy::command(program, interface)))
 }
 
@@ -605,6 +617,31 @@ mod tests {
         let before = installed_proxy("001-2.3", "0123456789ab", "usb0");
         let foreign = installed_proxy("001-2.4", "abcdef012345", "usb0");
         assert_ne!(before, foreign, "the same transient name selected different USB devices");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_named_installed_system_resolves_by_unit_at_proxy_invocation() {
+        let command = installed_proxy("001-2.3", "0123456789ab", "usb0");
+        assert!(command.ends_with("net-proxy --unit 0123456789ab %h %p"), "{command}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_legacy_installed_system_retains_its_selected_interface() {
+        let target = Target {
+            device: device(Some(System::Installed), "001-2.3"),
+            console: None,
+            interface: Some("usb0".into()),
+        };
+        let argv = ssh::system(Path::new("identity"), Path::new("known_hosts"), "tablet", ssh::HOST, None);
+        let args = through(argv, &target).unwrap();
+        assert!(args.iter().any(|arg| {
+            arg.to_str().is_some_and(|s| s.starts_with("ProxyCommand=") && s.ends_with("net-proxy --interface usb0 %h %p"))
+        }));
+        // A malformed unit must not invoke the special "any" selector.
+        let command = installed_proxy("001-2.3", "any", "usb0");
+        assert!(command.ends_with("net-proxy --interface usb0 %h %p"), "{command}");
     }
 
     #[cfg(target_os = "linux")]
