@@ -1,7 +1,8 @@
 name: USB regression qualification (fork only)
 
-# This workflow lives on a dedicated fork-only CI branch. It tests exact
-# source commits without involving the upstream release/tag planner.
+# The original RED run is retained at 47981241854 on workflow commit
+# 93db4e3b7920f17d84b574c711869cb6c6d4295c.
+# Qualify the exact successor source, never release or publish.
 on:
   push:
     branches:
@@ -18,8 +19,8 @@ env:
   CARGO_PROFILE_TEST_DEBUG: '0'
 
 jobs:
-  lookup:
-    name: Lookup baseline - ${{ matrix.runner }}
+  successor:
+    name: USB and remote successor - ${{ matrix.runner }}
     if: github.repository == 'kn728570-2/tools'
     strategy:
       fail-fast: false
@@ -30,30 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 84ecdf381ba6013466c5465441282895f4393082
+          ref: 209cbeba9ecd2c8b6291fb84720f667a46ba1d51
           persist-credentials: false
       - name: Verify exact source
-        run: test "$(git rev-parse HEAD)" = 84ecdf381ba6013466c5465441282895f4393082
+        run: test "$(git rev-parse HEAD)" = 209cbeba9ecd2c8b6291fb84720f667a46ba1d51
       - name: Install Rust
         run: rustup toolchain install 1.98.0 --profile minimal
-      - name: Run USB crate tests
-        run: cargo +1.98.0 test --locked -p orchard-usb
-
-  connection:
-    name: Connection invariants (experimental RED candidate)
-    if: github.repository == 'kn728570-2/tools'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: fb021d0d1ccb9194fdd6ef394ae71d7c37d94613
-          persist-credentials: false
-      - name: Verify exact source
-        run: test "$(git rev-parse HEAD)" = fb021d0d1ccb9194fdd6ef394ae71d7c37d94613
-      - name: Install Rust
-        run: rustup toolchain install 1.98.0 --profile minimal
-      - name: Compile remote crate tests
-        run: cargo +1.98.0 test --locked -p orchard-remote --lib --no-run
-      - name: Execute connection regressions and existing remote tests
-        run: cargo +1.98.0 test --locked -p orchard-remote --lib
+      - name: Run USB and remote crate tests
+        run: cargo +1.98.0 test --locked -p orchard-usb -p orchard-remote --lib
