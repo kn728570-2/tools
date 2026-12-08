@@ -31,10 +31,10 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 209cbeba9ecd2c8b6291fb84720f667a46ba1d51
+          ref: 50a54140865f15665be133d8e9a21bb7aad6ac81
           persist-credentials: false
       - name: Verify exact source
-        run: test "$(git rev-parse HEAD)" = 209cbeba9ecd2c8b6291fb84720f667a46ba1d51
+        run: test "$(git rev-parse HEAD)" = 50a54140865f15665be133d8e9a21bb7aad6ac81
       - name: Install Rust
         run: rustup toolchain install 1.98.0 --profile minimal
       - name: Run USB and remote crate tests
